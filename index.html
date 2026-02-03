@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CAR MASTER: ULTIMATE TAP</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial}
+body{
+  background:radial-gradient(circle at top,#111,#000);
+  color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center
+}
+.app{
+  width:96%;max-width:420px;background:#141414;border-radius:18px;
+  padding:18px;box-shadow:0 0 30px #000;position:relative;overflow:hidden
+}
+h1{text-align:center;letter-spacing:2px;margin-bottom:6px}
+.top{display:flex;justify-content:space-between;color:#ccc;font-size:.9rem}
+.center{text-align:center;margin:12px 0}
+.car{font-size:3rem}
+.score{font-size:2.2rem;margin:6px 0}
+.bar{height:10px;background:#333;border-radius:8px;overflow:hidden}
+.bar>div{height:100%;background:#00ff99;width:0%}
+.btn{
+  width:100%;padding:14px;border:none;border-radius:14px;
+  margin-top:8px;font-size:1.05rem;cursor:pointer
+}
+.tap{background:#ff003c;color:#fff}
+.shop{background:#222;color:#ddd}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.small{font-size:.8rem;color:#aaa;margin-top:6px}
+.badge{background:#222;border-radius:10px;padding:6px 8px;margin-top:6px;font-size:.85rem}
+.pause{
+  position:absolute;inset:0;background:rgba(0,0,0,.85);
+  display:none;align-items:center;justify-content:center;flex-direction:column
+}
+.pause button{max-width:220px}
+.particle{
+  position:absolute;width:6px;height:6px;border-radius:50%;
+  background:#ff003c;pointer-events:none;animation:fly .6s linear forwards
+}
+@keyframes fly{to{transform:translateY(-40px);opacity:0}}
+</style>
+</head>
+
+<body>
+<div class="app" id="app">
+  <h1>🚗 CAR MASTER</h1>
+  <div class="top">
+    <div>Lvl <span id="lvl">1</span> | XP <span id="xp">0</span>/<span id="need">10</span></div>
+    <div>💰 $<span id="money">0</span></div>
+  </div>
+
+  <div class="center">
+    <div class="car" id="car">🚗</div>
+    <div class="score" id="score">0</div>
+    <div class="bar"><div id="xpbar"></div></div>
+  </div>
+
+  <button class="btn tap" onclick="tap()">ACELERAR 🔥</button>
+
+  <div class="grid">
+    <button class="btn shop" onclick="buyPower()">⚙️ Motor +1 ($10)</button>
+    <button class="btn shop" onclick="buyCombo()">🔥 Combo x2 ($25)</button>
+    <button class="btn shop" onclick="buyTime()">⏱️ +Tiempo ($20)</button>
+    <button class="btn shop" onclick="unlockSkin()">🎨 Skin ($40)</button>
+  </div>
+
+  <div class="badge" id="mission">🎯 Misión: toca 20 veces</div>
+  <div class="badge" id="achievement">🏆 Logro: —</div>
+
+  <div class="small">
+    ⏸️ <a href="#" onclick="pause(true)" style="color:#aaa">Pausa</a>
+  </div>
+
+  <div class="pause" id="pause">
+    <h2>Pausa</h2>
+    <button class="btn tap" onclick="pause(false)">Reanudar</button>
+    <button class="btn shop" onclick="reset()">Reiniciar</button>
+  </div>
+</div>
+
+<script>
+// ======= AUDIO (simple, sin archivos) =======
+const ctx = new (window.AudioContext||window.webkitAudioContext)();
+function beep(freq=600, t=.05){
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.frequency.value=freq; o.connect(g); g.connect(ctx.destination);
+  o.start(); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime+t);
+  o.stop(ctx.currentTime+t);
+}
+
+// ======= DATA =======
+const skins=["🚗","🚙","🏎️","🚓","🚕","🚘","🚀"];
+let D = JSON.parse(localStorage.getItem("CMU")) || {
+  lvl:1,xp:0,money:0,power:1,combo:1,skin:0,
+  taps:0,mission:20,ach:false
+};
+let paused=false;
+
+// ======= UI =======
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem("CMU",JSON.stringify(D))}
+function render(){
+  $("lvl").textContent=D.lvl;
+  $("xp").textContent=D.xp;
+  $("need").textContent=D.lvl*10;
+  $("money").textContent=D.money;
+  $("score").textContent=D.power*D.combo;
+  $("car").textContent=skins[D.skin];
+  $("xpbar").style.width=(D.xp/(D.lvl*10)*100)+"%";
+  $("mission").textContent=`🎯 Misión: ${D.taps}/${D.mission} toques`;
+  $("achievement").textContent=D.ach?"🏆 Logro: Primer Pro":"🏆 Logro: —";
+  save();
+}
+render();
+
+// ======= GAME =======
+function particle(x,y){
+  const p=document.createElement("div");
+  p.className="particle"; p.style.left=x+"px"; p.style.top=y+"px";
+  $("app").appendChild(p); setTimeout(()=>p.remove(),600);
+}
+function tap(e){
+  if(paused) return;
+  ctx.resume(); beep(700,.03);
+  D.money += D.power*D.combo;
+  D.xp++; D.taps++;
+  if(D.taps>=D.mission && !D.ach){ D.ach=true; beep(1200,.12); }
+  if(D.xp>=D.lvl*10){ D.xp=0; D.lvl++; D.power++; beep(900,.1); }
+  render();
+}
+function buyPower(){ if(D.money>=10){D.money-=10;D.power++;beep(500,.05);render();}}
+function buyCombo(){ if(D.money>=25){D.money-=25;D.combo*=2;beep(800,.05);render();}}
+function buyTime(){ if(D.money>=20){D.money-=20;D.xp+=3;render();}}
+function unlockSkin(){ if(D.money>=40 && D.skin<skins.length-1){D.money-=40;D.skin++;beep(1000,.06);render();}}
+function pause(v){ paused=v; $("pause").style.display=v?"flex":"none"; }
+function reset(){ localStorage.removeItem("CMU"); location.reload(); }
+
+// partículas en click
+document.addEventListener("click",e=>{
+  if(e.target.closest(".tap")) particle(e.offsetX||200, e.offsetY||200);
+});
+</script>
+</body>
+</html>
+
+index.html   (tu juego)
+manifest.json
+sw.js
+
+{
+  "name": "Car Master",
+  "short_name": "CarMaster",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#ff003c",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff003c">
+
+self.addEventListener("install", e => {
+  e.waitUntil(
+    caches.open("car-master").then(cache => {
+      return cache.addAll([
+        "./",
+        "./index.html",
+        "./manifest.json"
+      ]);
+    })
+  );
+});
+
+self.addEventListener("fetch", e => {
+  e.respondWith(
+    caches.match(e.request).then(res => {
+      return res || fetch(e.request);
+    })
+  );
+});
